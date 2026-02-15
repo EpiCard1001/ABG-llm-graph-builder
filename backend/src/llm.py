@@ -2,6 +2,7 @@ import logging
 from langchain_core.documents import Document
 import os
 from langchain_openai import ChatOpenAI, AzureChatOpenAI
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_google_vertexai import ChatVertexAI
 from langchain_groq import ChatGroq
 from langchain_google_vertexai import HarmBlockThreshold, HarmCategory
@@ -22,7 +23,7 @@ from src.shared.common_fn import UniversalTokenUsageHandler,get_value_from_env
 
 def get_llm(model: str):
     """Retrieve the specified language model based on the model name."""
-    model = model.upper().replace('.', '_').strip()
+    model = model.upper().replace('.', '_').replace('-', '_').strip()    
     env_key = f"LLM_MODEL_CONFIG_{model}"
     env_value = get_value_from_env(env_key)
 
@@ -36,22 +37,15 @@ def get_llm(model: str):
     callback_manager = CallbackManager([callback_handler])
     try:
         if "GEMINI" in model:
+            # env_value should be your model name (e.g., gemini-1.5-pro)
             model_name = env_value
-            credentials, project_id = google.auth.default()
-            llm = ChatVertexAI(
-                model_name=model_name,
-                credentials=credentials,
-                project=project_id,
-                temperature=0,
+            llm = ChatGoogleGenerativeAI(
+                model=model_name,
+                google_api_key=os.environ.get("GOOGLE_API_KEY"),
+                temperature=0,           # Keep at 1.0 as recommended
+                thinking_level="high",     # High reasoning for better entity extraction
+                max_output_tokens=65536,   # Gemini 3 Pro supports massive outputs
                 callbacks=callback_manager,
-                safety_settings={
-                    HarmCategory.HARM_CATEGORY_UNSPECIFIED: HarmBlockThreshold.BLOCK_NONE,
-                    HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: HarmBlockThreshold.BLOCK_NONE,
-                    HarmCategory.HARM_CATEGORY_HATE_SPEECH: HarmBlockThreshold.BLOCK_NONE,
-                    HarmCategory.HARM_CATEGORY_HARASSMENT: HarmBlockThreshold.BLOCK_NONE,
-                    HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT: HarmBlockThreshold.BLOCK_NONE,
-                },
-            
             )
         elif "OPENAI" in model:
             model_name, api_key = env_value.split(",")

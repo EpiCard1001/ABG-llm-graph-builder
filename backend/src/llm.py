@@ -17,9 +17,34 @@ import google.auth
 from src.shared.constants import ADDITIONAL_INSTRUCTIONS
 from src.shared.llm_graph_builder_exception import LLMGraphBuilderException
 import re
-from typing import List
+from typing import List,Any,Optional
 from langchain_core.callbacks.manager import CallbackManager
 from src.shared.common_fn import UniversalTokenUsageHandler,get_value_from_env
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import Runnable, RunnableConfig
+
+
+
+def parse_gemini_list_response(response_content):
+    """Parse Gemini 2.0/3.0 list-format responses."""
+    if isinstance(response_content, str):
+        return response_content
+    
+    if isinstance(response_content, list):
+        text_parts = []
+        for block in response_content:
+            if isinstance(block, dict):
+                if block.get('type') == 'text':
+                    text_parts.append(block.get('text', ''))
+            elif isinstance(block, str):
+                text_parts.append(block)
+        
+        result = '\n'.join(text_parts).strip()
+        if result:
+            return result
+    
+    return str(response_content)
+
 
 def get_llm(model: str):
     """Retrieve the specified language model based on the model name."""
@@ -43,8 +68,9 @@ def get_llm(model: str):
                 model=model_name,
                 google_api_key=os.environ.get("GOOGLE_API_KEY"),
                 temperature=0,           # Keep at 1.0 as recommended
-                thinking_level="high",     # High reasoning for better entity extraction
-                max_output_tokens=65536,   # Gemini 3 Pro supports massive outputs
+                # thinking_level="high",     # High reasoning for better entity extraction
+                # max_output_tokens=65536,   # Gemini 3 Pro supports massive outputs
+                convert_system_message_to_human=True,
                 callbacks=callback_manager,
             )
         elif "OPENAI" in model:
@@ -114,7 +140,7 @@ def get_llm(model: str):
                 diffbot_api_key=api_key,
                 extract_types=["entities", "facts"],
             )
-            callback_handler = None
+            # callback_handler = None
         
         else: 
             model_name, api_endpoint, api_key = env_value.split(",")
@@ -131,7 +157,7 @@ def get_llm(model: str):
         raise Exception(err)
  
     logging.info(f"Model created - Model Version: {model}")
-    return llm, model_name, callback_handler
+    return llm
 
 def get_llm_model_name(llm):
     """Extract name of llm model from llm object"""
@@ -179,55 +205,133 @@ def get_chunk_id_as_doc_metadata(chunkId_chunkDoc_list):
     return combined_chunk_document_list
       
 
+# async def get_graph_document_list(
+#     llm, combined_chunk_document_list, allowedNodes, allowedRelationship,callback_handler, additional_instructions=None
+# ):
+#     if additional_instructions:
+#         additional_instructions = sanitize_additional_instruction(additional_instructions)
+#     graph_document_list = []
+#     token_usage = 0
+#     try:
+#         if "diffbot_api_key" in dir(llm):
+#             llm_transformer = llm
+#         else:
+#             supported_models = ["ChatOpenAI", "ChatVertexAI","ChatGoogleGenerativeAI", "AzureChatOpenAI","ChatAnthropic"]
+#             if hasattr(llm, "get_name") and llm.get_name() in supported_models:
+#                 node_properties = False
+#                 relationship_properties = False
+#             else:
+#                 node_properties = ["description"]
+#                 relationship_properties = ["description"]
+#             llm_transformer = LLMGraphTransformer(
+#                 llm=llm,
+#                 node_properties=node_properties,
+#                 relationship_properties=relationship_properties,
+#                 allowed_nodes=allowedNodes,
+#                 allowed_relationships=allowedRelationship,
+#                 ignore_tool_usage=True,
+#                 additional_instructions=ADDITIONAL_INSTRUCTIONS+ (additional_instructions if additional_instructions else "")
+#             )
+        
+#         if isinstance(llm,DiffbotGraphTransformer):
+#             graph_document_list = llm_transformer.convert_to_graph_documents(combined_chunk_document_list)
+#         else:
+#             graph_document_list = await llm_transformer.aconvert_to_graph_documents(combined_chunk_document_list)
+#     except Exception as e:
+#        logging.error(f"Error in graph transformation: {e}", exc_info=True)
+#        raise LLMGraphBuilderException(f"Graph transformation failed: {str(e)}")
+#     finally:
+#         try:
+#             # if callback_handler:
+#             #     usage = callback_handler.report()
+#             token_usage = 0
+#         except Exception as usage_err:
+#             logging.error(f"Error while reporting token usage: {usage_err}")
+
+#     return graph_document_list, token_usage
+
 async def get_graph_document_list(
-    llm, combined_chunk_document_list, allowedNodes, allowedRelationship,callback_handler, additional_instructions=None
+    llm, combined_chunk_document_list, allowedNodes, allowedRelationship, additional_instructions=None
 ):
     if additional_instructions:
         additional_instructions = sanitize_additional_instruction(additional_instructions)
     graph_document_list = []
     token_usage = 0
+    
+    # Detect if this is Gemini 2.0/3.0 that needs response patching
+    is_gemini_v2_or_v3 = False
+    if hasattr(llm, 'model_name'):
+        model_name = str(llm.model_name).lower()
+        is_gemini_v2_or_v3 = any(v in model_name for v in ['gemini-2', 'gemini-3'])
+    elif hasattr(llm, 'model'):
+        model_name = str(llm.model).lower()
+        is_gemini_v2_or_v3 = any(v in model_name for v in ['gemini-2', 'gemini-3'])
+    
+    # Wrap Gemini 2.0/3.0 to patch response parsing
+    working_llm = llm
+    if is_gemini_v2_or_v3:
+        logging.info("Applying Gemini 2.0/3.0 response parsing patch")
+        
+        class GeminiResponseWrapper(Runnable):
+            """Wrapper to patch Gemini 2.0/3.0 response parsing"""
+            def __init__(self, wrapped_llm):
+                self._llm = wrapped_llm
+            
+            def __getattr__(self, name):
+                """Delegate all other attributes to the wrapped LLM"""
+                return getattr(self._llm, name)
+            
+            def invoke(self, input: Any, config: Optional[RunnableConfig] = None, **kwargs) -> Any:
+                response = self._llm.invoke(input, config, **kwargs)
+                if hasattr(response, 'content'):
+                    response.content = parse_gemini_list_response(response.content)
+                return response
+            
+            async def ainvoke(self, input: Any, config: Optional[RunnableConfig] = None, **kwargs) -> Any:
+                response = await self._llm.ainvoke(input, config, **kwargs)
+                if hasattr(response, 'content'):
+                    response.content = parse_gemini_list_response(response.content)
+                return response
+        
+        working_llm = GeminiResponseWrapper(llm)
+    
     try:
         if "diffbot_api_key" in dir(llm):
             llm_transformer = llm
         else:
-            supported_models = ["ChatOpenAI", "ChatVertexAI", "AzureChatOpenAI","ChatAnthropic"]
+            supported_models = ["ChatOpenAI", "ChatVertexAI", "ChatGoogleGenerativeAI", "AzureChatOpenAI", "ChatAnthropic"]
             if hasattr(llm, "get_name") and llm.get_name() in supported_models:
                 node_properties = False
                 relationship_properties = False
             else:
                 node_properties = ["description"]
                 relationship_properties = ["description"]
+            
             llm_transformer = LLMGraphTransformer(
-                llm=llm,
+                llm=working_llm,  # Use the wrapper if Gemini 2.0/3.0
                 node_properties=node_properties,
                 relationship_properties=relationship_properties,
                 allowed_nodes=allowedNodes,
                 allowed_relationships=allowedRelationship,
                 ignore_tool_usage=True,
-                additional_instructions=ADDITIONAL_INSTRUCTIONS+ (additional_instructions if additional_instructions else "")
+                additional_instructions=ADDITIONAL_INSTRUCTIONS + (additional_instructions if additional_instructions else "")
             )
         
-        if isinstance(llm,DiffbotGraphTransformer):
+        if isinstance(llm, DiffbotGraphTransformer):
             graph_document_list = llm_transformer.convert_to_graph_documents(combined_chunk_document_list)
         else:
             graph_document_list = await llm_transformer.aconvert_to_graph_documents(combined_chunk_document_list)
+            
     except Exception as e:
-       logging.error(f"Error in graph transformation: {e}", exc_info=True)
-       raise LLMGraphBuilderException(f"Graph transformation failed: {str(e)}")
-    finally:
-        try:
-            if callback_handler:
-                usage = callback_handler.report()
-                token_usage = usage.get("total_tokens", 0)
-        except Exception as usage_err:
-            logging.error(f"Error while reporting token usage: {usage_err}")
+        logging.error(f"Error in graph transformation: {e}", exc_info=True)
+        raise LLMGraphBuilderException(f"Graph transformation failed: {str(e)}")
 
     return graph_document_list, token_usage
 
 async def get_graph_from_llm(model, chunkId_chunkDoc_list, allowedNodes, allowedRelationship, chunks_to_combine, additional_instructions=None):
    try:
-       llm, model_name,callback_handler = get_llm(model)
-       logging.info(f"Using model: {model_name}")
+       llm = get_llm(model)
+       logging.info(f"Using model: {model}")
     
        combined_chunk_document_list = get_combined_chunks(chunkId_chunkDoc_list, chunks_to_combine)
        logging.info(f"Combined {len(combined_chunk_document_list)} chunks")
@@ -257,7 +361,6 @@ async def get_graph_from_llm(model, chunkId_chunkDoc_list, allowedNodes, allowed
            combined_chunk_document_list,
            allowed_nodes,
            allowed_relationships,
-           callback_handler,
            additional_instructions,
        )
        logging.info(f"Generated {len(graph_document_list)} graph documents")

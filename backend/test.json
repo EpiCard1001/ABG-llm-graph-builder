@@ -1,0 +1,102 @@
+{
+  "5238": {
+    "Maria Shriver": [
+      [
+        "Eunice Kennedy Shriver's wake",
+        "ATTENDED"
+      ],
+      [
+        "Eunice Kennedy Shriver",
+        "DAUGHTER_OF"
+      ]
+    ],
+    "Wake and prayer service": [
+      [
+        "Our Lady of Victory Roman Catholic Church",
+        "HELD_AT"
+      ]
+    ],
+    "Funeral service": [
+      [
+        "Saint Francis Xavier Roman Catholic Church",
+        "HELD_AT"
+      ]
+    ],
+    "Our Lady of Victory Roman Catholic Church": [
+      [
+        "Centerville, Massachusetts",
+        "LOCATED_IN"
+      ]
+    ],
+    "Loretta Claiborne": [
+      [
+        "Eunice Kennedy Shriver's wake",
+        "ATTENDED"
+      ],
+      [
+        "Special Olympics",
+        "AFFILIATED_WITH"
+      ]
+    ],
+    "John F. Kennedy": [
+      [
+        "President",
+        "HAS_TITLE"
+      ]
+    ],
+    "Saint Francis Xavier Roman Catholic Church": [
+      [
+        "Hyannis, Massachusetts",
+        "LOCATED_IN"
+      ]
+    ],
+    "Edward Kennedy": [
+      [
+        "Jean",
+        "SIBLING_OF"
+      ],
+      [
+        "Sen.",
+        "HAS_TITLE"
+      ],
+      [
+        "brain cancer",
+        "SUFFERING_FROM"
+      ]
+    ],
+    "Eunice Kennedy Shriver": [
+      [
+        "Special Olympics",
+        "FOUNDED"
+      ],
+      [
+        "Robert Kennedy",
+        "SIBLING_OF"
+      ],
+      [
+        "John Kennedy",
+        "SIBLING_OF"
+      ],
+      [
+        "Edward Kennedy",
+        "SIBLING_OF"
+      ],
+      [
+        "Rose Fitzgerald Kennedy",
+        "CHILD_OF"
+      ],
+      [
+        "Joseph P. Kennedy",
+        "CHILD_OF"
+      ],
+      [
+        "Brookline, Massachusetts",
+        "BORN_IN"
+      ],
+      [
+        "John F. Kennedy",
+        "SISTER_OF"
+      ]
+    ]
+  }
+}

@@ -323,7 +323,7 @@ def create_community_summaries(gds, model, email, uri):
                 logging.error(str(e))
                 raise RuntimeError(str(e))
         community_info_list = gds.run_cypher(GET_COMMUNITY_INFO)
-        llm, model_name,callback_handler = get_llm(model)
+        llm = get_llm(model)
         community_chain = get_community_chain(llm)
         
         summaries = []

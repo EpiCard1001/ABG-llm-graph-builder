@@ -31,7 +31,7 @@ from langchain_aws import ChatBedrock
 from langchain_community.chat_models import ChatOllama
 
 # Local imports
-from src.llm import get_llm
+from src.llm import get_llm,get_llm_model_name
 from src.shared.common_fn import load_embedding_model, track_token_usage,get_value_from_env
 from src.shared.constants import (
     CHAT_SYSTEM_TEMPLATE, CHAT_TOKEN_CUT_OFF, CHAT_ENTITY_VECTOR_MODE,
@@ -418,7 +418,8 @@ def setup_chat(model, graph, document_names, chat_mode_settings):
         if model == "diffbot":
              model = get_value_from_env("DEFAULT_DIFFBOT_CHAT_MODEL","openai_gpt_5_mini")
         
-        llm, model_name, _ = get_llm(model=model)
+        llm = get_llm(model=model)
+        model_name = get_llm_model_name(llm)
         logging.info(f"Model called in chat: {model} (version: {model_name})")
 
         retriever = get_neo4j_retriever(graph=graph, chat_mode_settings=chat_mode_settings, document_names=document_names)
@@ -541,8 +542,9 @@ def create_graph_chain(model, graph):
     try:
         logging.info(f"Graph QA Chain using LLM model: {model}")
 
-        cypher_llm,model_name, _ = get_llm(model)
-        qa_llm,model_name, _ = get_llm(model)
+        cypher_llm = get_llm(model)
+        qa_llm,= get_llm(model)
+        model_name = get_llm_model_name(qa_llm)
         graph_chain = GraphCypherQAChain.from_llm(
             cypher_llm=cypher_llm,
             qa_llm=qa_llm,

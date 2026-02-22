@@ -203,18 +203,18 @@ class CoQAGraphBuilder:
         
         # Create vector index
         create_chunk_vector_index(
-            self.graph, 
-            self.embedding_provider, 
-            self.embedding_model
+            self.graph
+            # self.embedding_provider, 
+            # self.embedding_model
         )
         
         # Create embeddings
         create_chunk_embeddings(
             self.graph,
             chunkId_chunkDoc_list,
-            story_id,
-            self.embedding_provider,
-            self.embedding_model
+            story_id
+            # self.embedding_provider,
+            # self.embedding_model
         )
         logger.info(f"✓ Created chunk embeddings")
         
@@ -223,8 +223,8 @@ class CoQAGraphBuilder:
         graph_documents, token_usage = await get_graph_from_llm(
             model=self.model,
             chunkId_chunkDoc_list=chunkId_chunkDoc_list,
-            allowedNodes=[],  # Allow all node types
-            allowedRelationship=[],  # Allow all relationships
+            allowedNodes="",  # Allow all node types
+            allowedRelationship="",  # Allow all relationships
             chunks_to_combine=1,
             additional_instructions=""
         )
@@ -264,70 +264,101 @@ class CoQAGraphBuilder:
             "token_usage": token_usage
         }
     
-    def get_adjacency_list(self, story_id: str) -> Dict:
-        """
-        Retrieve graph as adjacency list for a story.
+    # def get_adjacency_list(self, story_id: str) -> Dict:
+    #     """
+    #     Retrieve graph as adjacency list for a story.
         
-        Args:
-            story_id: Story ID (e.g., "coqa_0")
+    #     Args:
+    #         story_id: Story ID (e.g., "coqa_0")
             
-        Returns:
-            Adjacency list representation
-        """
-        logger.info(f"Retrieving adjacency list for {story_id}...")
+    #     Returns:
+    #         Adjacency list representation
+    #     """
+    #     logger.info(f"Retrieving adjacency list for {story_id}...")
         
-        # Query to get all entities and their relationships
+    #     # Query to get all entities and their relationships
+    #     query = """
+    #     MATCH (d:Document {fileName: $story_id})
+    #     OPTIONAL MATCH (d)<-[:PART_OF]-(c:Chunk)
+    #     OPTIONAL MATCH (c)-[:HAS_ENTITY]->(e)
+    #     WHERE NOT 'Chunk' IN labels(e) AND NOT 'Document' IN labels(e)
+    #     WITH collect(DISTINCT e) as entities
+        
+    #     UNWIND entities as e1
+    #     OPTIONAL MATCH (e1)-[r]->(e2)
+    #     WHERE e2 IN entities 
+    #         AND NOT type(r) IN ['PART_OF', 'HAS_ENTITY', 'NEXT_CHUNK', 'FIRST_CHUNK']
+        
+    #     WITH e1, collect({
+    #         target: e2.id,
+    #         type: type(r),
+    #         properties: properties(r)
+    #     }) as relationships
+        
+    #     RETURN {
+    #         node_id: e1.id,
+    #         node_label: labels(e1)[0],
+    #         properties: properties(e1),
+    #         neighbors: relationships
+    #     } as node_data
+    #     """
+        
+    #     result = self.graph.query(query, params={"story_id": story_id})
+        
+    #     # Build adjacency list
+    #     adjacency_list = {}
+        
+    #     for record in result:
+    #         node_data = record['node_data']
+    #         node_id = node_data['node_id']
+            
+    #         adjacency_list[node_id] = {
+    #             "label": node_data['node_label'],
+    #             "properties": node_data['properties'],
+    #             "neighbors": [
+    #                 n for n in node_data['neighbors'] 
+    #                 if n['target'] is not None
+    #             ]
+    #         }
+        
+    #     num_nodes = len(adjacency_list)
+    #     num_edges = sum(len(v['neighbors']) for v in adjacency_list.values())
+        
+    #     logger.info(f"✓ Retrieved adjacency list: {num_nodes} nodes, {num_edges} edges")
+        
+    #     return adjacency_list
+    def get_adjacency_list(self):
         query = """
-        MATCH (d:Document {fileName: $story_id})
-        OPTIONAL MATCH (d)<-[:PART_OF]-(c:Chunk)
-        OPTIONAL MATCH (c)-[:HAS_ENTITY]->(e)
-        WHERE NOT 'Chunk' IN labels(e) AND NOT 'Document' IN labels(e)
-        WITH collect(DISTINCT e) as entities
-        
-        UNWIND entities as e1
-        OPTIONAL MATCH (e1)-[r]->(e2)
-        WHERE e2 IN entities 
-            AND NOT type(r) IN ['PART_OF', 'HAS_ENTITY', 'NEXT_CHUNK', 'FIRST_CHUNK']
-        
-        WITH e1, collect({
-            target: e2.id,
-            type: type(r),
-            properties: properties(r)
-        }) as relationships
-        
-        RETURN {
-            node_id: e1.id,
-            node_label: labels(e1)[0],
-            properties: properties(e1),
-            neighbors: relationships
-        } as node_data
+        MATCH (s:`__Entity__`)-[r]->(t:`__Entity__`)
+        RETURN
+            s.id AS source,
+            type(r) AS relation,
+            t.id AS target
         """
-        
-        result = self.graph.query(query, params={"story_id": story_id})
-        
-        # Build adjacency list
-        adjacency_list = {}
-        
+
+        result = self.graph.query(query)
+
+        adjacency = {}
+
         for record in result:
-            node_data = record['node_data']
-            node_id = node_data['node_id']
-            
-            adjacency_list[node_id] = {
-                "label": node_data['node_label'],
-                "properties": node_data['properties'],
-                "neighbors": [
-                    n for n in node_data['neighbors'] 
-                    if n['target'] is not None
-                ]
-            }
-        
-        num_nodes = len(adjacency_list)
-        num_edges = sum(len(v['neighbors']) for v in adjacency_list.values())
-        
-        logger.info(f"✓ Retrieved adjacency list: {num_nodes} nodes, {num_edges} edges")
-        
-        return adjacency_list
+            src = record["source"]
+            tgt = record["target"]
+            rel = record["relation"]
+
+            if src not in adjacency:
+                adjacency[src] = []
+
+            adjacency[src].append([tgt, rel])
+
+        num_nodes = len(adjacency)
+        logger.info(f"✓ Retrieved adjacency list: {num_nodes} nodes")
+
+        return adjacency
     
+    def save_checkpoint(self, data, output_file):
+        with open(output_file, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+
     async def process_and_save_stories(
         self,
         num_stories: int = 50,
@@ -355,28 +386,22 @@ class CoQAGraphBuilder:
         for story_index, story in sampled_stories:
             try:
                 # Process story
+                self.clear_database()
+
                 result = await self.process_single_story(story_index, story)
                 
                 # Get adjacency list
-                story_id = result['story_id']
-                adjacency_list = self.get_adjacency_list(story_id)
+                # story_id = result['story_id']
+                adjacency_list = self.get_adjacency_list()
                 
                 # Store with index as key
-                all_adjacency_lists[story_index] = {
-                    "story_id": story_id,
-                    "metadata": {
-                        "node_count": result['node_count'],
-                        "relationship_count": result['relationship_count'],
-                        "chunk_count": result['chunk_count'],
-                        "token_usage": result['token_usage']
-                    },
-                    "adjacency_list": adjacency_list
-                }
-                
+                all_adjacency_lists[str(story_index)] = adjacency_list
+                self.save_checkpoint(all_adjacency_lists, output_file)
+
                 logger.info(f"✓ Saved adjacency list for story {story_index}")
                 
                 # Clear database for next story
-                self.clear_database()
+                # self.clear_database()
                 
                 # Small delay to avoid rate limiting
                 await asyncio.sleep(1)
@@ -386,6 +411,7 @@ class CoQAGraphBuilder:
                 all_adjacency_lists[story_index] = {
                     "error": str(e)
                 }
+                self.save_checkpoint(all_adjacency_lists, output_file)
         
         # Save all adjacency lists to JSON
         with open(output_file, 'w', encoding='utf-8') as f:

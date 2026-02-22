@@ -137,7 +137,7 @@ def get_llm(model: str):
         raise Exception(err)
  
     logging.info(f"Model created - Model Version: {model}")
-    return llm, model_name, callback_handler
+    return llm
 
 def get_llm_model_name(llm):
     """Extract name of llm model from llm object"""

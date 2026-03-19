@@ -3,6 +3,7 @@ asyncio==4.0.0
 boto3==1.40.23
 botocore==1.40.23
 certifi==2025.8.3
+datasets
 fastapi==0.116.1
 fastapi-health==0.4.0
 fireworks-ai==0.15.12
@@ -14,6 +15,7 @@ json-repair==0.44.1
 pip-install==1.3.5
 langchain==1.1.2
 langchain-aws==1.1.0
+langchain-google-genai
 langchain-anthropic==1.2.0
 langchain-fireworks==1.1.0
 langchain-community==0.4.1

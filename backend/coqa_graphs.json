@@ -1,0 +1,62 @@
+{
+  "5238": {
+    "Saint Francis Xavier Roman Catholic Church": [
+      [
+        "Hyannis, Massachusetts",
+        "LOCATED_IN"
+      ]
+    ],
+    "Our Lady of Victory Roman Catholic Church": [
+      [
+        "Centerville, Massachusetts",
+        "LOCATED_IN"
+      ]
+    ],
+    "Eunice Kennedy Shriver": [
+      [
+        "Special Olympics",
+        "FOUNDED"
+      ],
+      [
+        "John F. Kennedy",
+        "SIBLING_OF"
+      ],
+      [
+        "Robert Kennedy",
+        "SIBLING_OF"
+      ],
+      [
+        "Edward Kennedy",
+        "SIBLING_OF"
+      ],
+      [
+        "Rose Fitzgerald Kennedy",
+        "CHILD_OF"
+      ],
+      [
+        "Joseph P. Kennedy",
+        "CHILD_OF"
+      ],
+      [
+        "Brookline, Massachusetts",
+        "BORN_IN"
+      ]
+    ],
+    "Edward Kennedy": [
+      [
+        "Jean",
+        "SIBLING_OF"
+      ],
+      [
+        "brain cancer",
+        "HAS_DISEASE"
+      ]
+    ],
+    "Maria Shriver": [
+      [
+        "Eunice Kennedy Shriver",
+        "CHILD_OF"
+      ]
+    ]
+  }
+}

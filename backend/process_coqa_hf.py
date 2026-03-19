@@ -451,6 +451,10 @@ async def main():
         database=os.getenv("NEO4J_DATABASE", "neo4j")
     )
     
+    print("DEBUG CREDENTIALS:")
+    print(f"URI: '{credentials.uri}'")
+    print(f"Username: '{credentials.userName}'")
+# Note: Be careful not to print your password into a public log!
     # Initialize graph builder
     builder = CoQAGraphBuilder(
         neo4j_credentials=credentials,
